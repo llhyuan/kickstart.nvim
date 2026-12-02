@@ -174,7 +174,7 @@ local options = { noremap = true, silent = true }
 
 -- Clear highlights on search when pressing <Esc> in normal mode
 --  See `:help hlsearch`
-map('n', '<leader>h', '<cmd>nohlsearch<CR>')
+map('n', '<Esc>', '<cmd>nohlsearch<CR>')
 
 -- use jk to switch from i to n mode
 map('i', 'jk', '<esc>', options)
@@ -254,7 +254,6 @@ map('v', '<', '<gv')
 map('v', '>', '>gv')
 
 -- Terminal Mappings
-map('n', '<leader>t', ':ToggleTerm<cr>', { desc = 'Toggle terminal' })
 map('t', '<esc>', '<c-\\><c-n>', { desc = 'Enter Normal Mode' })
 
 -- Tabs
@@ -693,7 +692,9 @@ require('lazy').setup({
           map('gd', require('telescope.builtin').lsp_definitions, '[G]oto [D]efinition')
 
           -- Find references for the word under your cursor.
-          map('gr', require('telescope.builtin').lsp_references, '[G]oto [R]eferences')
+          -- Bound to `grr` to replace the built-in one: a bare `gr` is a prefix of the
+          -- default gr* LSP maps (grn, gra, gri, grt, grx), so it would wait out 'timeoutlen'.
+          map('grr', require('telescope.builtin').lsp_references, '[G]oto [R]eferences')
 
           -- Jump to the implementation of the word under your cursor.
           --  Useful when your language has ways of declaring types without an actual implementation.
