@@ -684,7 +684,7 @@ require('lazy').setup({
           -- for LSP related items. It sets the mode, buffer and description for us each time.
           local map = function(keys, func, desc, mode)
             mode = mode or 'n'
-            vim.keymap.set(mode, keys, func, { buffer = event.buf, desc = 'LSP: ' .. desc })
+            vim.keymap.set(mode, keys, func, { buf = event.buf, desc = 'LSP: ' .. desc })
           end
 
           -- Jump to the definition of the word under your cursor.
@@ -738,13 +738,13 @@ require('lazy').setup({
           if client and client:supports_method(vim.lsp.protocol.Methods.textDocument_documentHighlight) then
             local highlight_augroup = vim.api.nvim_create_augroup('kickstart-lsp-highlight', { clear = false })
             vim.api.nvim_create_autocmd({ 'CursorHold', 'CursorHoldI' }, {
-              buffer = event.buf,
+              buf = event.buf,
               group = highlight_augroup,
               callback = vim.lsp.buf.document_highlight,
             })
 
             vim.api.nvim_create_autocmd({ 'CursorMoved', 'CursorMovedI' }, {
-              buffer = event.buf,
+              buf = event.buf,
               group = highlight_augroup,
               callback = vim.lsp.buf.clear_references,
             })
@@ -753,7 +753,7 @@ require('lazy').setup({
               group = vim.api.nvim_create_augroup('kickstart-lsp-detach', { clear = true }),
               callback = function(event2)
                 vim.lsp.buf.clear_references()
-                vim.api.nvim_clear_autocmds { group = 'kickstart-lsp-highlight', buffer = event2.buf }
+                vim.api.nvim_clear_autocmds { group = 'kickstart-lsp-highlight', buf = event2.buf }
               end,
             })
           end
@@ -770,13 +770,8 @@ require('lazy').setup({
         end,
       })
 
-      -- LSP servers and clients are able to communicate to each other what features they support.
-      --  By default, Neovim doesn't support everything that is in the LSP specification.
-      --  When you add nvim-cmp, luasnip, etc. Neovim now has *more* capabilities.
-      --  So, we create new capabilities with nvim cmp, and then broadcast that to the servers.
-
-      local capabilities = vim.lsp.protocol.make_client_capabilities()
-      capabilities = vim.tbl_deep_extend('force', capabilities, require('blink.cmp').get_lsp_capabilities())
+      -- Completion capabilities need no wiring here: blink.cmp's plugin/ file
+      -- already applies them to every server via vim.lsp.config('*', ...).
 
       -- Enable the following language servers
       --  Feel free to add/remove any LSPs that you want here. They will automatically be installed.
@@ -817,10 +812,7 @@ require('lazy').setup({
       }
 
       for server, config in pairs(servers) do
-        -- passing config.capabilities to blink.cmp merges with the capabilities in your
-        -- `opts[server].capabilities, if you've defined it
-        config.capabilities = require('blink.cmp').get_lsp_capabilities(config.capabilities)
-        vim.lsp.config[server] = config
+        vim.lsp.config(server, config)
       end
 
       -- Ensure the servers and tools above are installed
@@ -843,19 +835,11 @@ require('lazy').setup({
       })
       require('mason-tool-installer').setup { ensure_installed = ensure_installed }
 
+      -- mason-lspconfig v2: calls vim.lsp.enable() for every Mason-installed
+      -- server; per-server settings come from the vim.lsp.config() calls above.
       require('mason-lspconfig').setup {
-        handlers = {
-          function(server_name)
-            local server = servers[server_name] or {}
-            -- This handles overriding only values explicitly passed
-            -- by the server configuration above. Useful when disabling
-            -- certain features of an LSP (for example, turning off formatting for ts_ls)
-            server.capabilities = vim.tbl_deep_extend('force', {}, capabilities, server.capabilities or {})
-            vim.lsp.config(server_name, server)
-          end,
-        },
         ensure_installed = { 'eslint', 'lua_ls', 'rust_analyzer', 'vtsls' },
-        automatic_installation = true,
+        automatic_enable = true,
       }
 
       -- lspconfig's oxlint/oxfmt root_dir calls on_dir(nil) when no config is
@@ -877,8 +861,7 @@ require('lazy').setup({
       for _, name in ipairs { 'oxlint', 'oxfmt' } do
         local default_root_dir = vim.lsp.config[name].root_dir
         vim.lsp.config(name, {
-          capabilities = require('blink.cmp').get_lsp_capabilities(),
-          root_dir = function(bufnr, on_dir)
+          root_dir =function(bufnr, on_dir)
             default_root_dir(bufnr, function(root)
               if not root then
                 return
@@ -1582,7 +1565,6 @@ require('lazy').setup({
         'gzip',
         'netrwPlugin',
         'tarPlugin',
-        'tohtml',
         'tutor',
         'zipPlugin',
       },
