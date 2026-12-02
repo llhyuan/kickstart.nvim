@@ -32,8 +32,30 @@ return {
     opts = {
       default_mappings = true, -- co / ct / cb / c0 to choose, ]x / [x to jump
       default_commands = true, -- :GitConflictChooseOurs etc.
-      disable_diagnostics = true,
+      -- Must stay false on Nvim 0.12+: the plugin's own handling calls
+      -- vim.diagnostic.disable() and the legacy vim.diagnostic.enable(bufnr),
+      -- both removed in 0.12. The error also stops it from setting the
+      -- co/ct/cb mappings. Diagnostics are toggled in `config` below instead.
+      disable_diagnostics = false,
       list_opener = 'copen',
     },
+    config = function(_, opts)
+      require('git-conflict').setup(opts)
+      local group = vim.api.nvim_create_augroup('git-conflict-diagnostics', { clear = true })
+      vim.api.nvim_create_autocmd('User', {
+        group = group,
+        pattern = 'GitConflictDetected',
+        callback = function()
+          vim.diagnostic.enable(false, { bufnr = 0 })
+        end,
+      })
+      vim.api.nvim_create_autocmd('User', {
+        group = group,
+        pattern = 'GitConflictResolved',
+        callback = function()
+          vim.diagnostic.enable(true, { bufnr = 0 })
+        end,
+      })
+    end,
   },
 }

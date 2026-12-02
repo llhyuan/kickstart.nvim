@@ -276,12 +276,12 @@ map('n', '_', '<cmd>tabprevious<cr>', { desc = 'Previous Tab' })
 
 -- Highlight when yanking (copying) text
 --  Try it with `yap` in normal mode
---  See `:help vim.highlight.on_yank()`
+--  See `:help vim.hl.on_yank()`
 vim.api.nvim_create_autocmd('TextYankPost', {
   desc = 'Highlight when yanking (copying) text',
   group = vim.api.nvim_create_augroup('kickstart-highlight-yank', { clear = true }),
   callback = function()
-    vim.highlight.on_yank()
+    vim.hl.on_yank()
   end,
 })
 
@@ -1395,97 +1395,58 @@ require('lazy').setup({
   },
   {
     'nvim-treesitter/nvim-treesitter-textobjects',
-    --event = 'VeryLazy',
     dependencies = { 'nvim-treesitter/nvim-treesitter' },
-    enabled = true,
     config = function()
+      -- On the main branch, setup() only takes behaviour options. Keymaps
+      -- (and the old swap/lsp_interop modules) are no longer configured here,
+      -- so they are defined explicitly below.
       require('nvim-treesitter-textobjects').setup {
         select = {
-          enable = true,
-
           -- Automatically jump forward to textobj, similar to targets.vim
           lookahead = true,
-
-          keymaps = {
-            -- You can use the capture groups defined in textobjects.scm
-            ['af'] = '@function.outer',
-            ['if'] = '@function.inner',
-            ['ac'] = '@class.outer',
-            -- You can optionally set descriptions to the mappings (used in the desc parameter of
-            -- nvim_buf_set_keymap) which plugins like which-key display
-            ['ic'] = { query = '@class.inner', desc = 'Select inner part of a class region' },
-            -- You can also use captures from other query groups like `locals.scm`
-            ['as'] = { query = '@local.scope', query_group = 'locals', desc = 'Select language scope' },
-          },
-          -- You can choose the select mode (default is charwise 'v')
-          --
-          -- Can also be a function which gets passed a table with the keys
-          -- * query_string: eg '@function.inner'
-          -- * method: eg 'v' or 'o'
-          -- and should return the mode ('v', 'V', or '<c-v>') or a table
-          -- mapping query_strings to modes.
           selection_modes = {
-            ['@parameter.outer'] = 'v', -- charwise
             ['@function.outer'] = 'V', -- linewise
             ['@class.outer'] = '<c-v>', -- blockwise
           },
-          -- If you set this to `true` (default is `false`) then any textobject is
-          -- extended to include preceding or succeeding whitespace. Succeeding
-          -- whitespace has priority in order to act similarly to eg the built-in
-          -- `ap`.
-          --
-          -- Can also be a function which gets passed a table with the keys
-          -- * query_string: eg '@function.inner'
-          -- * selection_mode: eg 'v'
-          -- and should return true or false
+          -- Extend the selection to include surrounding whitespace, like `ap`
           include_surrounding_whitespace = true,
         },
-        swap = {
-          enable = true,
-          swap_next = {
-            ['<leader>a'] = '@parameter.inner',
-          },
-          swap_previous = {
-            ['<leader>A'] = '@parameter.inner',
-          },
-        },
         move = {
-          enable = true,
           set_jumps = true, -- whether to set jumps in the jumplist
-          goto_next_start = {
-            ['<C-m>'] = '@function.outer',
-            ['<C-]>'] = { query = '@class.outer', desc = 'Next class start' },
-          },
-          goto_next_end = {
-            ['<C-M>'] = '@function.outer',
-          },
-          goto_previous_start = {
-            ['<C-n>'] = '@function.outer',
-            ['<C-[>'] = '@class.outer',
-          },
-          goto_previous_end = {
-            ['<C-N>'] = '@function.outer',
-          },
-          -- Below will go to either the start or the end, whichever is closer.
-          -- Use if you want more granular movements
-          -- Make it even more gradual by adding multiple queries and regex.
-          goto_next = {
-            [']d'] = '@conditional.outer',
-          },
-          goto_previous = {
-            ['[d'] = '@conditional.outer',
-          },
-        },
-        lsp_interop = {
-          enable = true,
-          border = 'none',
-          floating_preview_opts = {},
-          peek_definition_code = {
-            ['<leader>df'] = '@function.outer',
-            ['<leader>dc'] = '@class.outer',
-          },
         },
       }
+
+      local select = require 'nvim-treesitter-textobjects.select'
+      local move = require 'nvim-treesitter-textobjects.move'
+
+      -- Text objects for visual and operator-pending mode, e.g. `vaf`, `dif`, `yac`
+      local function sel(keys, query, desc, group)
+        vim.keymap.set({ 'x', 'o' }, keys, function()
+          select.select_textobject(query, group or 'textobjects')
+        end, { desc = desc })
+      end
+      sel('af', '@function.outer', 'Select around function')
+      sel('if', '@function.inner', 'Select inside function')
+      sel('ac', '@class.outer', 'Select around class')
+      sel('ic', '@class.inner', 'Select inside class')
+      sel('as', '@local.scope', 'Select language scope', 'locals')
+
+      -- Motions. These shadow a few rarely used built-ins:
+      -- ]f/[f (same as `gf`) and ]i/[i (show first include-search match).
+      local function mv(keys, fn, query, desc)
+        vim.keymap.set({ 'n', 'x', 'o' }, keys, function()
+          move[fn](query, 'textobjects')
+        end, { desc = desc })
+      end
+      mv(']f', 'goto_next_start', '@function.outer', 'Next function start')
+      mv('[f', 'goto_previous_start', '@function.outer', 'Previous function start')
+      mv(']F', 'goto_next_end', '@function.outer', 'Next function end')
+      mv('[F', 'goto_previous_end', '@function.outer', 'Previous function end')
+      mv(']k', 'goto_next_start', '@class.outer', 'Next class start')
+      mv('[k', 'goto_previous_start', '@class.outer', 'Previous class start')
+      -- goto_next/goto_previous jump to whichever of start or end is closer
+      mv(']i', 'goto_next', '@conditional.outer', 'Next conditional')
+      mv('[i', 'goto_previous', '@conditional.outer', 'Previous conditional')
     end,
   },
   {
