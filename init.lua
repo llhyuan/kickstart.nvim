@@ -182,12 +182,6 @@ map('i', 'jk', '<esc>', options)
 -- Diagnostic keymaps
 map('n', '<leader>q', vim.diagnostic.setloclist, { desc = 'Open diagnostic [Q]uickfix list' })
 
--- TIP: Disable arrow keys in normal mode
-map('n', '<left>', '<cmd>echo "Use h to move!!"<CR>')
-map('n', '<right>', '<cmd>echo "Use l to move!!"<CR>')
-map('n', '<up>', '<cmd>echo "Use k to move!!"<CR>')
-map('n', '<down>', '<cmd>echo "Use j to move!!"<CR>')
-
 -- Keybinds to make split navigation easier.
 --  Use CTRL+<hjkl> to switch between windows
 --
@@ -219,32 +213,29 @@ map('v', 'p', '"_dP', options)
 -- paste without replacing the content in current register.
 map('x', '<leader>p', '"_dp', options)
 
--- Resize window using <ctrl> arrow keys
+-- Resize window using the arrow keys (normal mode)
 map('n', '<Up>', '<cmd>resize +2<cr>', { desc = 'Increase window height' })
 map('n', '<Down>', '<cmd>resize -2<cr>', { desc = 'Decrease window height' })
 map('n', '<Left>', '<cmd>vertical resize -2<cr>', { desc = 'Decrease window width' })
 map('n', '<Right>', '<cmd>vertical resize +2<cr>', { desc = 'Increase window width' })
 
--- Move Lines
-map('n', '∆', '<cmd>m .+1<cr>==', { desc = 'Move down' })
-map('n', '˚', '<cmd>m .-2<cr>==', { desc = 'Move up' })
-map('i', '∆', '<esc><cmd>m .+1<cr>==gi', { desc = 'Move down' })
-map('i', '˚', '<esc><cmd>m .-2<cr>==gi', { desc = 'Move up' })
-map('v', '∆', ":m '>+1<cr>gv=gv", { desc = 'Move down' })
-map('v', '˚', ":m '<-2<cr>gv=gv", { desc = 'Move up' })
+-- Move Lines with Option+j / Option+k.
+-- Ghostty has macos-option-as-alt = true, so Option sends Meta (<M-j>), not ∆/˚.
+map('n', '<M-j>', '<cmd>m .+1<cr>==', { desc = 'Move down' })
+map('n', '<M-k>', '<cmd>m .-2<cr>==', { desc = 'Move up' })
+map('i', '<M-j>', '<esc><cmd>m .+1<cr>==gi', { desc = 'Move down' })
+map('i', '<M-k>', '<esc><cmd>m .-2<cr>==gi', { desc = 'Move up' })
+map('v', '<M-j>', ":m '>+1<cr>gv=gv", { desc = 'Move down' })
+map('v', '<M-k>', ":m '<-2<cr>gv=gv", { desc = 'Move up' })
 
--- buffers
-map('n', '{', '<cmd>bprevious<cr>', { desc = 'Prev buffer' })
-map('n', '}', '<cmd>bnext<cr>', { desc = 'Next buffer' })
+-- buffers: [b / ]b (prev / next) are Neovim built-in defaults, so { and }
+-- stay free for paragraph motions.
 map('n', '<leader>nb', '<cmd>e #<cr>', { desc = 'Switch to Other Buffer' })
 
+-- n always searches forward and N backward, whichever of / or ? started it.
 -- https://github.com/mhinz/vim-galore#saner-behavior-of-n-and-n
-map('n', '=', "'Nn'[v:searchforward]", { expr = true, desc = 'Next search result' })
-map('x', '=', "'Nn'[v:searchforward]", { expr = true, desc = 'Next search result' })
-map('o', '=', "'Nn'[v:searchforward]", { expr = true, desc = 'Next search result' })
-map('n', '-', "'nN'[v:searchforward]", { expr = true, desc = 'Prev search result' })
-map('x', '-', "'nN'[v:searchforward]", { expr = true, desc = 'Prev search result' })
-map('o', '-', "'nN'[v:searchforward]", { expr = true, desc = 'Prev search result' })
+map({ 'n', 'x', 'o' }, 'n', "'Nn'[v:searchforward]", { expr = true, desc = 'Next search result' })
+map({ 'n', 'x', 'o' }, 'N', "'nN'[v:searchforward]", { expr = true, desc = 'Prev search result' })
 
 -- save file
 map({ 'i', 'v', 'n', 's' }, '<C-s>', '<cmd>w<cr><esc>', { desc = 'Save file' })
@@ -257,9 +248,10 @@ map('v', '>', '>gv')
 map('t', '<esc>', '<c-\\><c-n>', { desc = 'Enter Normal Mode' })
 
 -- Tabs
-map('n', 'ti', '<cmd>tabnew<cr>', { desc = 'New Tab' })
-map('n', '+', '<cmd>tabnext<cr>', { desc = 'Next Tab' })
-map('n', '_', '<cmd>tabprevious<cr>', { desc = 'Previous Tab' })
+-- New tab on <leader><tab>n, so `t{char}` (jump till char) keeps working.
+-- Next / previous tab: built-in gt / gT (also ]t / [t), so + and _ keep
+-- their line motions.
+map('n', '<leader><tab>n', '<cmd>tabnew<cr>', { desc = 'New Tab' })
 
 -- Diagnostics
 -- map('n', '<leader>d', vim.diagnostic.open_float, options)
@@ -1239,7 +1231,10 @@ require('lazy').setup({
   },
   {
     'stevearc/oil.nvim',
-    lazy = false,
+    lazy = false, -- needed so oil takes over `nvim .` / `:e dir/`
+    keys = {
+      { '<leader>-', '<cmd>Oil<cr>', desc = 'Oil: parent dir of current file' },
+    },
     opts = {
       columns = {
         'icon',
@@ -1247,14 +1242,22 @@ require('lazy').setup({
         'permissions',
         --"mtime",
       },
-      -- keymaps = {
-      --   ["<leader>o"] = { "actions.open_cwd", mode = "n", desc = 'Open current directroy' },
-      -- }
+      delete_to_trash = true, -- deletes go to the macOS Trash instead of being permanent
+      watch_for_changes = true, -- refresh when git or other tools change files
+      lsp_file_methods = {
+        -- renames/moves send willRenameFiles, so vtsls rewrites imports;
+        -- save the files it touched unless they had unsaved edits already
+        autosave_changes = 'unmodified',
+      },
+      keymaps = {
+        -- oil's defaults shadow tmux pane navigation and the global save
+        ['<C-h>'] = false,
+        ['<C-l>'] = false,
+        ['<C-s>'] = false,
+        ['<C-v>'] = { 'actions.select', opts = { vertical = true } },
+        ['<C-x>'] = { 'actions.select', opts = { horizontal = true } },
+      },
     },
-    keys = {
-      ['-'] = { 'actions.open_cwd', mode = 'n', desc = 'Open current directroy' },
-    },
-    -- Optional dependencies
     dependencies = { 'nvim-tree/nvim-web-devicons' },
   },
 
