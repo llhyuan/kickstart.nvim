@@ -276,6 +276,10 @@ vim.api.nvim_create_autocmd('TextYankPost', {
   end,
 })
 
+-- Per-tmux-session RPC socket, so tmux scripts and lazygit can open files in
+-- this nvim. See lua/custom/tmux_socket.lua.
+require 'custom.tmux_socket'
+
 --    See `:help lazy.nvim.txt` or https://github.com/folke/lazy.nvim for more info
 local lazypath = vim.fn.stdpath 'data' .. '/lazy/lazy.nvim'
 if not (vim.uv or vim.loop).fs_stat(lazypath) then
