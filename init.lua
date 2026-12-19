@@ -86,6 +86,8 @@ vim.opt.cursorline = true
 
 -- Minimal number of screen lines to keep above and below the cursor.
 vim.opt.scrolloff = 10
+-- Keep the cursor centred even at the end of the file (0.13+).
+vim.opt.scrolloffpad = 1
 
 -- search
 vim.opt.hlsearch = true
@@ -172,9 +174,14 @@ vim.api.nvim_create_autocmd({ 'FileType' }, {
 local map = vim.keymap.set
 local options = { noremap = true, silent = true }
 
--- Clear highlights on search when pressing <Esc> in normal mode
---  See `:help hlsearch`
-map('n', '<Esc>', '<cmd>nohlsearch<CR>')
+-- <Esc> in normal mode clears search highlights and multicursors.
+-- 0.13's own multicursor clear is CTRL-L, but <C-l> is tmux pane navigation
+-- here, so clear the cursor namespace instead. See `:help mcursor-clear`.
+local mc_ns = vim.api.nvim_create_namespace 'nvim.multicursor'
+map('n', '<Esc>', function()
+  vim.cmd.nohlsearch()
+  vim.api.nvim_buf_clear_namespace(0, mc_ns, 0, -1)
+end, { desc = 'Clear search highlight and multicursors' })
 
 -- use jk to switch from i to n mode
 map('i', 'jk', '<esc>', options)
@@ -249,9 +256,13 @@ map('t', '<esc>', '<c-\\><c-n>', { desc = 'Enter Normal Mode' })
 
 -- Tabs
 -- New tab on <leader><tab>n, so `t{char}` (jump till char) keeps working.
--- Next / previous tab: built-in gt / gT (also ]t / [t), so + and _ keep
--- their line motions.
+-- Next / previous tab: built-in gt / gT ({N}gt = tab N, g<Tab> = last tab),
+-- so + and _ keep their line motions. (]t / [t are tag jumps, not tabs.)
 map('n', '<leader><tab>n', '<cmd>tabnew<cr>', { desc = 'New Tab' })
+-- Alt+h / Alt+l: previous / next tab in one chord. Mirrors tmux, where
+-- Alt+Shift+H / L moves between windows. (Ghostty sends Option as Alt.)
+map('n', '<M-h>', '<cmd>tabprevious<cr>', { desc = 'Previous Tab' })
+map('n', '<M-l>', '<cmd>tabnext<cr>', { desc = 'Next Tab' })
 
 -- Diagnostics
 -- map('n', '<leader>d', vim.diagnostic.open_float, options)
@@ -265,14 +276,14 @@ map('n', '<leader><tab>n', '<cmd>tabnew<cr>', { desc = 'New Tab' })
 -- [[ Basic Autocommands ]]
 --  See `:help lua-guide-autocommands`
 
--- Highlight when yanking (copying) text
---  Try it with `yap` in normal mode
---  See `:help vim.hl.on_yank()`
-vim.api.nvim_create_autocmd('TextYankPost', {
-  desc = 'Highlight when yanking (copying) text',
+-- Briefly highlight yanked and pasted text
+--  Try it with `yap` / `p` in normal mode
+--  See `:help vim.hl.hl_op()`
+vim.api.nvim_create_autocmd({ 'TextYankPost', 'TextPutPost' }, {
+  desc = 'Highlight yanked and pasted text',
   group = vim.api.nvim_create_augroup('kickstart-highlight-yank', { clear = true }),
   callback = function()
-    vim.hl.on_yank()
+    vim.hl.hl_op()
   end,
 })
 
@@ -282,7 +293,7 @@ require 'custom.tmux_socket'
 
 --    See `:help lazy.nvim.txt` or https://github.com/folke/lazy.nvim for more info
 local lazypath = vim.fn.stdpath 'data' .. '/lazy/lazy.nvim'
-if not (vim.uv or vim.loop).fs_stat(lazypath) then
+if not vim.uv.fs_stat(lazypath) then
   local lazyrepo = 'https://github.com/folke/lazy.nvim.git'
   local out = vim.fn.system { 'git', 'clone', '--filter=blob:none', '--branch=stable', lazyrepo, lazypath }
   if vim.v.shell_error ~= 0 then
@@ -508,7 +519,12 @@ require('lazy').setup({
       vim.keymap.set('n', '<leader>fc', function()
         builtin.colorscheme { enable_preview = true }
       end, { desc = '[S]earch [C]olorschemes (live preview)' })
-      vim.keymap.set('n', '<leader>f.', builtin.oldfiles, { desc = '[S]earch Recent Files ("." for repeat)' })
+      -- Recent files from the current repo only. The root is found from the
+      -- current buffer (or cwd for an unnamed buffer); `.git` may be a file, so
+      -- worktrees count as their own repo. Outside a repo, falls back to cwd.
+      vim.keymap.set('n', '<leader>f.', function()
+        builtin.oldfiles { cwd = vim.fs.root(0, '.git') or vim.uv.cwd() }
+      end, { desc = '[S]earch Recent Files in repo ("." for repeat)' })
       vim.keymap.set('n', '<leader><leader>', builtin.buffers, { desc = '[ ] Find existing buffers' })
 
       -- Slightly advanced example of overriding default behavior and theme
@@ -1003,20 +1019,16 @@ require('lazy').setup({
     -- change the command in the config to whatever the name of that colorscheme is.
     --
     -- If you want to see what colorschemes are already installed, you can use `:Telescope colorscheme`.
-    'folke/tokyonight.nvim',
-    lazy = true,
-    -- init = function()
-    --   vim.cmd.colorscheme 'tokyonight'
-    -- end,
-  },
-  {
     'ellisonleao/gruvbox.nvim',
     lazy = true,
   },
   {
+    -- On standby: `:colorscheme gruvbox-material` loads it (pairs with Ghostty's
+    -- "Gruvbox Material" and tmux/themes/gruvbox-material.conf). To make it the
+    -- startup theme again: lazy = false, priority = 1000, and a `config` that
+    -- runs the colorscheme command; `init` sets its options before that.
     'sainnhe/gruvbox-material',
-    lazy = false,
-    priority = 1000,
+    lazy = true,
     init = function()
       vim.g.gruvbox_material_foreground = 'original'
       vim.g.gruvbox_material_background = 'hard'
@@ -1031,71 +1043,57 @@ require('lazy').setup({
           vim.api.nvim_set_hl(0, 'LspReferenceWrite', { sp = '#928374', underline = true })
         end,
       })
-
-      vim.cmd.colorscheme 'gruvbox-material'
     end,
   },
   {
-    'AlexvZyl/nordic.nvim',
-    lazy = true,
-    -- config = function()
-    --   require('nordic').load()
-    -- end,
-  },
-  {
+    -- On standby: `:colorscheme kanagawa-wave` (or -dragon) loads it. Each
+    -- variant pairs with the Ghostty theme and tmux palette of the same name,
+    -- plus Ghostty's `foreground` (see ghostty/config).
     'rebelot/kanagawa.nvim',
     lazy = true,
     opts = {
-      theme = 'wave', -- Load "wave" theme
+      theme = 'wave',
       background = { -- map the value of 'background' option to a theme
-        dark = 'wave', -- try "dragon" !
+        dark = 'wave',
         light = 'lotus',
       },
+      -- Softer text at ~9:1 contrast (Gruvbox Material's level); the stock text
+      -- is ~11:1 and reads edgy. Ghostty's `foreground` and tmux's @thm_fg use
+      -- the same value per variant. fg_dim stays below it.
+      --   wave:   fujiWhite #dcd7ba (11.3:1 on #1f1f28) -> #c6c2a9 (9.1:1)
+      --   dragon: dragonWhite #c5c9c5 (10.8:1 on #181616) -> #b5b9b5 (9.1:1)
+      colors = {
+        theme = {
+          wave = {
+            ui = { fg = '#c6c2a9', fg_dim = '#b7af88', float = { fg = '#c6c2a9' } },
+          },
+          dragon = {
+            ui = { fg = '#b5b9b5', fg_dim = '#a6a69c', float = { fg = '#b5b9b5' } },
+          },
+        },
+      },
     },
-    -- init = function()
-    --   vim.cmd.colorscheme 'kanagawa-wave'
-    -- end,
   },
   {
-    'rose-pine/neovim',
-    name = 'rose-pine',
-    lazy = true,
-    -- config = function()
-    --   vim.cmd 'colorscheme rose-pine'
-    -- end,
-  },
-  {
-    'sainnhe/sonokai',
-    lazy = true,
-    config = function()
-      -- Setup sonokai colortheme
-      vim.g.sonokai_style = 'andromeda'
-      vim.g.sonokai_better_performance = 1
-    end,
-  },
-  {
-    'sainnhe/everforest',
-    lazy = true,
-    -- priority = 1000,
-    config = function()
-      -- Optionally configure and load the colorscheme
-      -- directly inside the plugin declaration.
-      vim.g.everforest_enable_italic = true
-      -- vim.cmd.colorscheme 'everforest'
-    end,
-  },
-  { 'EdenEast/nightfox.nvim', lazy = true },
-  { 'nyoom-engineering/oxocarbon.nvim', lazy = true },
-  {
-    'xero/miasma.nvim',
-    lazy = true,
-  },
-  {
+    -- Active colorscheme: Mocha, matching Ghostty's "Catppuccin Mocha" plus
+    -- `foreground = #b8c0dc`, and tmux/themes/catppuccin-mocha.conf.
+    -- Macchiato pairs with its own Ghostty theme and
+    -- tmux/themes/catppuccin-macchiato.conf.
     'catppuccin/nvim',
-    -- priority = 1000,
-    lazy = true,
     name = 'catppuccin',
+    lazy = false,
+    priority = 1000,
+    config = function(_, opts)
+      require('catppuccin').setup(opts)
+      vim.cmd.colorscheme 'catppuccin-mocha'
+    end,
     opts = {
+      flavour = 'mocha',
+      -- Softer Mocha text at ~9:1 contrast instead of 11.3:1 (edgy); subtext1
+      -- lowered too so secondary text stays dimmer than body text.
+      color_overrides = {
+        mocha = { text = '#b8c0dc', subtext1 = '#afb7d2' },
+      },
       integrations = {
         gitsigns = true,
         indent_blankline = { enabled = true },
@@ -1243,7 +1241,7 @@ require('lazy').setup({
       columns = {
         'icon',
         'size',
-        'permissions',
+        -- 'permissions', -- editable: change rwx and save to chmod (with a confirm)
         --"mtime",
       },
       delete_to_trash = true, -- deletes go to the macOS Trash instead of being permanent
@@ -1260,6 +1258,9 @@ require('lazy').setup({
         ['<C-s>'] = false,
         ['<C-v>'] = { 'actions.select', opts = { vertical = true } },
         ['<C-x>'] = { 'actions.select', opts = { horizontal = true } },
+        -- q closes oil (back to the previous file), like help/diffview/Trouble.
+        -- Only inside oil buffers; macro recording elsewhere is untouched.
+        ['q'] = { 'actions.close', mode = 'n' },
       },
     },
     dependencies = { 'nvim-tree/nvim-web-devicons' },
@@ -1574,7 +1575,7 @@ require('lazy').setup({
         'netrwPlugin',
         'tarPlugin',
         'tutor',
-        'zipPlugin',
+        'zip', -- 0.13 renamed zipPlugin to zip
       },
     },
   },
@@ -1645,7 +1646,7 @@ vim.api.nvim_create_autocmd('BufWritePre', {
     if oxlint then
       oxlint:request_sync('workspace/executeCommand', {
         command = 'oxc.fixAll',
-        arguments = { { uri = vim.uri_from_bufnr(bufnr) } },
+        arguments = { { uri = vim.uri.from_buf(bufnr) } },
       }, 2000, bufnr)
     end
 
