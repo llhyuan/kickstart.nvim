@@ -1075,18 +1075,36 @@ require('lazy').setup({
     },
   },
   {
-    -- Active colorscheme: Mocha, matching Ghostty's "Catppuccin Mocha" plus
-    -- `foreground = #b8c0dc`, and tmux/themes/catppuccin-mocha.conf.
-    -- Macchiato pairs with its own Ghostty theme and
-    -- tmux/themes/catppuccin-macchiato.conf.
-    'catppuccin/nvim',
-    name = 'catppuccin',
+    -- Active colorscheme: Nightfox, matching Ghostty's "Nightfox" plus
+    -- `foreground = #c2c4c5`, and tmux/themes/nightfox.conf. The other foxes
+    -- (`:colorscheme terafox`, duskfox, nordfox, carbonfox) load from the same
+    -- plugin; Ghostty has each built in, tmux has only the Nightfox palette.
+    'EdenEast/nightfox.nvim',
     lazy = false,
     priority = 1000,
     config = function(_, opts)
-      require('catppuccin').setup(opts)
-      vim.cmd.colorscheme 'catppuccin-mocha'
+      require('nightfox').setup(opts)
+      vim.cmd.colorscheme 'nightfox'
     end,
+    opts = {
+      -- Softer text at ~9:1 contrast instead of 10.1:1 (fg1 #cdcecf on
+      -- #192330); fg2 #aeafb0 stays below it as secondary text.
+      palettes = {
+        nightfox = { fg1 = '#c2c4c5' },
+      },
+    },
+  },
+  {
+    -- On standby: `:colorscheme catppuccin-mocha` (or -macchiato) loads it.
+    -- Mocha pairs with Ghostty's "Catppuccin Mocha" plus
+    -- `foreground = #b8c0dc`, and tmux/themes/catppuccin-mocha.conf.
+    -- Macchiato pairs with its own Ghostty theme and
+    -- tmux/themes/catppuccin-macchiato.conf. To make it the startup theme
+    -- again: lazy = false, priority = 1000, and a `config` that runs
+    -- setup(opts) then the colorscheme command.
+    'catppuccin/nvim',
+    name = 'catppuccin',
+    lazy = true,
     opts = {
       flavour = 'mocha',
       -- Softer Mocha text at ~9:1 contrast instead of 11.3:1 (edgy); subtext1
