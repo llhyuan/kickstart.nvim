@@ -1075,22 +1075,28 @@ require('lazy').setup({
     },
   },
   {
-    -- Active colorscheme: Nightfox, matching Ghostty's "Nightfox" plus
-    -- `foreground = #c2c4c5`, and tmux/themes/nightfox.conf. The other foxes
-    -- (`:colorscheme terafox`, duskfox, nordfox, carbonfox) load from the same
-    -- plugin; Ghostty has each built in, tmux has only the Nightfox palette.
+    -- Active colorscheme: Duskfox, matching Ghostty's "Duskfox" plus
+    -- `foreground = #c5c1ea`, and tmux/themes/duskfox.conf. Nightfox pairs
+    -- with Ghostty's "Nightfox" plus `foreground = #c2c4c5` and
+    -- tmux/themes/nightfox.conf. The other foxes (`:colorscheme terafox`,
+    -- nordfox, carbonfox) load from the same plugin; Ghostty has each built
+    -- in, tmux has only the Nightfox and Duskfox palettes.
     'EdenEast/nightfox.nvim',
     lazy = false,
     priority = 1000,
     config = function(_, opts)
       require('nightfox').setup(opts)
-      vim.cmd.colorscheme 'nightfox'
+      vim.cmd.colorscheme 'duskfox'
     end,
     opts = {
       -- Softer text at ~9:1 contrast instead of 10.1:1 (fg1 #cdcecf on
       -- #192330); fg2 #aeafb0 stays below it as secondary text.
       palettes = {
         nightfox = { fg1 = '#c2c4c5' },
+        -- Duskfox: fg1 #e0def4 is 11.9:1 on #232136; #c5c1ea is ~9.1:1. fg2
+        -- (#cdcbe0) would then outshine fg1, so it drops to #b0acce (~7.2:1),
+        -- the same step below fg1 as Nightfox's fg2.
+        duskfox = { fg1 = '#c5c1ea', fg2 = '#b0acce' },
       },
     },
   },
