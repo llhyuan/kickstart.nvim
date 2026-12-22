@@ -1075,10 +1075,10 @@ require('lazy').setup({
     },
   },
   {
-    -- Active colorscheme: Duskfox, matching Ghostty's "Duskfox" plus
-    -- `foreground = #c5c1ea`, and tmux/themes/duskfox.conf. Nightfox pairs
-    -- with Ghostty's "Nightfox" plus `foreground = #c2c4c5` and
-    -- tmux/themes/nightfox.conf. The other foxes (`:colorscheme terafox`,
+    -- Active colorscheme: Nightfox, matching Ghostty's "Nightfox" plus
+    -- `foreground = #c2c4c5`, and tmux/themes/nightfox.conf. Duskfox pairs
+    -- with Ghostty's "Duskfox" plus `foreground = #bab5e6` /
+    -- `background = #1c1a2b`, and tmux/themes/duskfox.conf. The other foxes (`:colorscheme terafox`,
     -- nordfox, carbonfox) load from the same plugin; Ghostty has each built
     -- in, tmux has only the Nightfox and Duskfox palettes.
     'EdenEast/nightfox.nvim',
@@ -1086,17 +1086,27 @@ require('lazy').setup({
     priority = 1000,
     config = function(_, opts)
       require('nightfox').setup(opts)
-      vim.cmd.colorscheme 'duskfox'
+      vim.cmd.colorscheme 'nightfox'
     end,
     opts = {
       -- Softer text at ~9:1 contrast instead of 10.1:1 (fg1 #cdcecf on
       -- #192330); fg2 #aeafb0 stays below it as secondary text.
       palettes = {
         nightfox = { fg1 = '#c2c4c5' },
-        -- Duskfox: fg1 #e0def4 is 11.9:1 on #232136; #c5c1ea is ~9.1:1. fg2
-        -- (#cdcbe0) would then outshine fg1, so it drops to #b0acce (~7.2:1),
-        -- the same step below fg1 as Nightfox's fg2.
-        duskfox = { fg1 = '#c5c1ea', fg2 = '#b0acce' },
+        -- Duskfox, darker and dimmer: every bg is one step (3.5% lightness)
+        -- darker than stock (bg1 #232136 -> #1c1a2b). fg1 #e0def4 drops to
+        -- #bab5e6 (~8.8:1 on the new bg1) and fg2 to #a29ec5 (~6.7:1), so
+        -- fg2 stays below fg1.
+        duskfox = {
+          bg0 = '#12101b', bg1 = '#1c1a2b', bg2 = '#26233a', bg3 = '#302c49',
+          fg1 = '#bab5e6', fg2 = '#a29ec5',
+        },
+      },
+      specs = {
+        -- Duskfox draws variables (most of the text in code) in white.base
+        -- #e0def4 (~11.9:1) rather than fg1, so they skip the dimming above.
+        -- Point them at fg1 so they match Normal, Ghostty and tmux.
+        duskfox = { syntax = { variable = 'fg1' } },
       },
     },
   },
